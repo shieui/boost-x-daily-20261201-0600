@@ -60,6 +60,7 @@ function main(): void {
   }
 
   const seen = new Set<string>();
+  let handle: string | null = null;
   for (const post of posts) {
     if (typeof post !== "string" || !POST_URL.test(post)) {
       fail(`not a valid X post URL: ${JSON.stringify(post)}`);
@@ -69,10 +70,30 @@ function main(): void {
       fail(`duplicate post in list: ${post}`);
     }
     seen.add(key);
+    // All posts must come from one public account (the bounty requires a
+    // single posting handle); fail on a second handle.
+    const postHandle = key.replace(
+      /^https:\/\/x\.com\/([^/]+)\/status\/.*$/,
+      "$1",
+    );
+    if (handle === null) {
+      handle = postHandle;
+    } else if (postHandle !== handle) {
+      fail(
+        `posts must all come from one account: ${handle} and ${postHandle} differ`,
+      );
+    }
   }
 
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, "POSTS.json"), raw);
+  const outPath = join(outDir, "POSTS.json");
+  writeFileSync(outPath, raw);
+
+  // Read back what was written and confirm it is byte-identical.
+  if (!readFileSync(outPath).equals(raw)) {
+    fail("written POSTS.json does not match the input bytes");
+  }
+  console.log(`wrote ${outPath} (${posts.length} posts)`);
 }
 
 main();
